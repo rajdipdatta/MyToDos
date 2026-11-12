@@ -1,0 +1,29 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.MyToDos" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Customize your light theme here. -->
+        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    </style>
+
+    <style name="Theme.MyToDos" parent="Base.Theme.MyToDos">
+
+        <!-- THE INVISIBLE SPLASH SCREEN TRICK -->
+        <!-- Forces the starting launch screen window to be completely see-through -->
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+
+        <!-- Brand Purple matching your icon -->
+        <item name="colorPrimary">#6200EE</item>
+        <item name="colorPrimaryVariant">#4B00B5</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+
+        <!-- Match top status bar to the purple gradient -->
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Keep bottom navigation bar clean white -->
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+    </style>
+</resources>

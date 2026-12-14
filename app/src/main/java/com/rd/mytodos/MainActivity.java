@@ -20,11 +20,19 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 
+/**
+ * MainActivity serves as the main UI screen and Controller of the application.
+ * It manages the Toolbar, RecyclerView, Database interactions, Task Dialogs, and Swipe-to-Delete gestures.
+ */
 public class MainActivity extends AppCompatActivity {
 
-    private ArrayList<Task> taskList;
+    private ArrayList<TaskListItem> displayList; // List holding both date headers and task items
     private TaskAdapter adapter;
     private TaskDatabaseHelper dbHelper;
 
@@ -33,44 +41,118 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // Inside onCreate(), right below setContentView(R.layout.activity_main);
+        // --- Step 1: Setup Custom Toolbar ---
         Toolbar toolbar = findViewById(R.id.topToolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayShowTitleEnabled(false); // Hides default left-aligned title
+            getSupportActionBar().setDisplayShowTitleEnabled(false); // Hide default left-aligned title
         }
 
+        // --- Step 2: Initialize Database and Data List ---
         dbHelper = new TaskDatabaseHelper(this);
-        taskList = dbHelper.getAllTasks();
+        displayList = new ArrayList<>();
 
+        // --- Step 3: Setup RecyclerView and Adapter ---
         RecyclerView recyclerView = findViewById(R.id.recyclerViewTasks);
 
-        // Pass a click listener so tapping a row opens the Edit dialog
-        adapter = new TaskAdapter(taskList, dbHelper, (task, position) -> {
-            showTaskDialog(task, position);
+        adapter = new TaskAdapter(displayList, new TaskAdapter.OnTaskClickListener() {
+            @Override
+            public void onTaskClick(Task task) {
+                // Row clicked -> Open Edit Task dialog
+                showTaskDialog(task);
+            }
+
+            @Override
+            public void onTaskStatusToggle(Task task) {
+                // Status icon tapped -> Toggle Done/Pending in SQLite and reload list
+                boolean newState = !task.isDone();
+                task.setDone(newState);
+                dbHelper.updateTaskStatus(task.getId(), newState);
+                loadTasks();
+            }
         });
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
-        // Tapping FAB opens the Add dialog (passing null means "Add Mode")
-        FloatingActionButton fabAdd = findViewById(R.id.fabAddTask);
-        fabAdd.setOnClickListener(v -> showTaskDialog(null, -1));
+        // --- Step 4: Load tasks grouped by date ---
+        loadTasks();
 
+        // --- Step 5: Floating Action Button (FAB) -> Add New Task ---
+        FloatingActionButton fabAdd = findViewById(R.id.fabAddTask);
+        fabAdd.setOnClickListener(v -> showTaskDialog(null));
+
+        // --- Step 6: Setup Swipe Left to Delete Gesture ---
         setupSwipeToDelete(recyclerView);
     }
 
-    // Reused for BOTH adding a new task and editing an existing task
-    private void showTaskDialog(Task taskToEdit, int position) {
+    /**
+     * Loads all tasks from SQLite database, groups them by creation date in descending order,
+     * inserts Date Headers ("TODAY", "YESTERDAY", "MMM dd, yyyy"), and updates the RecyclerView.
+     */
+    private void loadTasks() {
+        displayList.clear();
+        ArrayList<Task> tasksFromDb = dbHelper.getAllTasks();
+
+        String lastDate = "";
+        for (Task task : tasksFromDb) {
+            String taskDate = task.getCreatedDate();
+            // Whenever creation date changes, insert a new Date Header item first
+            if (!taskDate.equals(lastDate)) {
+                lastDate = taskDate;
+                String headerTitle = formatDateHeader(taskDate);
+                displayList.add(new TaskListItem(headerTitle));
+            }
+            // Add the task item right below its date header
+            displayList.add(new TaskListItem(task));
+        }
+
+        adapter.notifyDataSetChanged();
+    }
+
+    /**
+     * Formats a raw date string ("yyyy-MM-dd") into user-friendly headers like "TODAY", "YESTERDAY", or "MAY 14, 2025".
+     */
+    private String formatDateHeader(String dateStr) {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        String today = sdf.format(new Date());
+
+        // Calculate yesterday's date
+        Calendar cal = Calendar.getInstance();
+        cal.add(Calendar.DATE, -1);
+        String yesterday = sdf.format(cal.getTime());
+
+        if (dateStr.equals(today)) {
+            return "TODAY";
+        } else if (dateStr.equals(yesterday)) {
+            return "YESTERDAY";
+        } else {
+            try {
+                Date date = sdf.parse(dateStr);
+                if (date != null) {
+                    SimpleDateFormat displaySdf = new SimpleDateFormat("MMM dd, yyyy", Locale.getDefault());
+                    return displaySdf.format(date).toUpperCase();
+                }
+            } catch (Exception ignored) {}
+            return dateStr;
+        }
+    }
+
+    /**
+     * Reusable Dialog for BOTH adding a new task and editing an existing task.
+     * @param taskToEdit null for Add Mode, or existing Task object for Edit Mode.
+     */
+    private void showTaskDialog(Task taskToEdit) {
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_task, null);
         EditText editTitle = dialogView.findViewById(R.id.editDialogTitle);
         Spinner spinnerPriority = dialogView.findViewById(R.id.spinnerDialogPriority);
 
+        // Populate Priority Spinner options
         String[] priorities = {"High", "Medium", "Low"};
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, priorities);
         spinnerPriority.setAdapter(spinnerAdapter);
 
-        // Pre-fill data if we are editing an existing task
+        // Pre-fill existing data if editing an existing task
         if (taskToEdit != null) {
             editTitle.setText(taskToEdit.getTitle());
             for (int i = 0; i < priorities.length; i++) {
@@ -81,6 +163,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        // Build and display AlertDialog
         new AlertDialog.Builder(this)
                 .setTitle(taskToEdit == null ? "Add New Task" : "Edit Task")
                 .setView(dialogView)
@@ -93,47 +176,58 @@ public class MainActivity extends AppCompatActivity {
                     String priority = spinnerPriority.getSelectedItem().toString();
 
                     if (taskToEdit == null) {
-                        // ADD MODE
-                        long newId = dbHelper.addTask(title, priority);
-                        taskList.add(0, new Task((int) newId, title, priority, false));
-                        adapter.notifyItemInserted(0);
+                        // ADD MODE: Insert into database
+                        dbHelper.addTask(title, priority);
                     } else {
-                        // EDIT MODE
+                        // EDIT MODE: Update existing task in database
                         dbHelper.updateTask(taskToEdit.getId(), title, priority);
-                        taskToEdit.setTitle(title);
-                        taskToEdit.setPriority(priority);
-                        adapter.notifyItemChanged(position);
                     }
+                    loadTasks(); // Reload RecyclerView list
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
-    // Swipe LEFT only -> Shows Red background with Delete icon
+    /**
+     * Configures ItemTouchHelper for swipe-left-to-delete behavior on task rows.
+     * Prevents swiping on Date Header rows and draws a red background with trash icon during swipe.
+     */
     private void setupSwipeToDelete(RecyclerView recyclerView) {
         ItemTouchHelper.SimpleCallback callback = new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
             @Override
+            public int getSwipeDirs(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder viewHolder) {
+                // Disable swiping for Date Header rows
+                if (viewHolder instanceof TaskAdapter.HeaderViewHolder) {
+                    return 0;
+                }
+                return super.getSwipeDirs(rv, viewHolder);
+            }
+
+            @Override
             public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder target) {
-                return false;
+                return false; // Drag & drop reordering is disabled
             }
 
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
                 int pos = viewHolder.getAdapterPosition();
-                Task task = taskList.get(pos);
-
-                dbHelper.deleteTask(task.getId());
-                taskList.remove(pos);
-                adapter.notifyItemRemoved(pos);
-                Toast.makeText(MainActivity.this, "Task deleted", Toast.LENGTH_SHORT).show();
+                if (pos >= 0 && pos < displayList.size()) {
+                    TaskListItem item = displayList.get(pos);
+                    if (item.getType() == TaskListItem.TYPE_TASK && item.getTask() != null) {
+                        // Delete task record from SQLite database
+                        dbHelper.deleteTask(item.getTask().getId());
+                        loadTasks(); // Refresh list UI
+                        Toast.makeText(MainActivity.this, "Task deleted", Toast.LENGTH_SHORT).show();
+                    }
+                }
             }
 
             @Override
             public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh,
                                     float dX, float dY, int actionState, boolean isCurrentlyActive) {
-                View itemView = vh.itemView;
-
-                if (dX < 0) { // Swiping Left
+                // Draw custom red background and white delete icon when swiping left
+                if (vh instanceof TaskAdapter.TaskViewHolder && dX < 0) {
+                    View itemView = vh.itemView;
                     ColorDrawable background = new ColorDrawable(Color.parseColor("#D93025"));
                     background.setBounds(itemView.getRight() + ((int) dX), itemView.getTop(), itemView.getRight(), itemView.getBottom());
                     background.draw(c);
@@ -158,12 +252,3 @@ public class MainActivity extends AppCompatActivity {
         new ItemTouchHelper(callback).attachToRecyclerView(recyclerView);
     }
 }
-
-
-/*
-ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
- */

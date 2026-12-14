@@ -62,26 +62,13 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingTop="20dp"
-            android:paddingBottom="20dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="TODAY"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="#6200EE"
-                android:background="@drawable/bg_pill_today"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="8dp"
-                android:layout_marginBottom="16dp" />
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recyclerViewTasks"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_height="match_parent" />
 
         </LinearLayout>
     </LinearLayout>

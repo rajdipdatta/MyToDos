@@ -10,6 +10,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -23,30 +24,45 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
 
 /**
  * MainActivity serves as the main UI screen and Controller of the application.
- * It manages the Toolbar, RecyclerView, Database interactions, Task Dialogs, and Swipe-to-Delete gestures.
+ * It manages the Toolbar, RecyclerView, Database interactions, Priority Sorting, Task Dialogs, and Swipe-to-Delete gestures.
  */
 public class MainActivity extends AppCompatActivity {
 
     private ArrayList<TaskListItem> displayList; // List holding both date headers and task items
     private TaskAdapter adapter;
     private TaskDatabaseHelper dbHelper;
+    private boolean isHighToLow = true;           // Sorting flag: true = High-to-Low, false = Low-to-High
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // --- Step 1: Setup Custom Toolbar ---
+        // --- Step 1: Setup Custom Toolbar & Priority Sort Icon ---
         Toolbar toolbar = findViewById(R.id.topToolbar);
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayShowTitleEnabled(false); // Hide default left-aligned title
         }
+
+        // Handle Sort Icon Click (Top Right of Toolbar)
+        ImageView btnSortPriority = findViewById(R.id.btnSortPriority);
+        btnSortPriority.setOnClickListener(v -> {
+            isHighToLow = !isHighToLow; // Toggle sort direction
+            loadTasks();                 // Reload & re-sort task list
+
+            // User friendly toast feedback
+            String message = isHighToLow
+                    ? "Sorted by Priority: High -> Low"
+                    : "Sorted by Priority: Low -> High";
+            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+        });
 
         // --- Step 2: Initialize Database and Data List ---
         dbHelper = new TaskDatabaseHelper(this);
@@ -75,7 +91,7 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
         recyclerView.setAdapter(adapter);
 
-        // --- Step 4: Load tasks grouped by date ---
+        // --- Step 4: Load tasks grouped by date and sorted by priority ---
         loadTasks();
 
         // --- Step 5: Floating Action Button (FAB) -> Add New Task ---
@@ -87,12 +103,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Loads all tasks from SQLite database, groups them by creation date in descending order,
-     * inserts Date Headers ("TODAY", "YESTERDAY", "MMM dd, yyyy"), and updates the RecyclerView.
+     * Loads all tasks from SQLite database, sorts them by creation date descending
+     * and by priority according to current isHighToLow setting, inserts Date Headers,
+     * and updates the RecyclerView.
      */
     private void loadTasks() {
         displayList.clear();
         ArrayList<Task> tasksFromDb = dbHelper.getAllTasks();
+
+        // Sort tasks: Primary = Date DESC, Secondary = Priority (High->Low or Low->High), Tertiary = ID DESC
+        Collections.sort(tasksFromDb, (t1, t2) -> {
+            int dateCompare = t2.getCreatedDate().compareTo(t1.getCreatedDate());
+            if (dateCompare != 0) {
+                return dateCompare; // Date descending
+            }
+
+            int p1 = getPriorityValue(t1.getPriority());
+            int p2 = getPriorityValue(t2.getPriority());
+            if (p1 != p2) {
+                return isHighToLow ? Integer.compare(p2, p1) : Integer.compare(p1, p2);
+            }
+
+            return Integer.compare(t2.getId(), t1.getId());
+        });
 
         String lastDate = "";
         for (Task task : tasksFromDb) {
@@ -108,6 +141,17 @@ public class MainActivity extends AppCompatActivity {
         }
 
         adapter.notifyDataSetChanged();
+    }
+
+    /**
+     * Helper method to map priority levels to numeric values for sorting.
+     * High = 3, Medium = 2, Low = 1
+     */
+    private int getPriorityValue(String priority) {
+        if ("High".equals(priority)) return 3;
+        if ("Medium".equals(priority)) return 2;
+        if ("Low".equals(priority)) return 1;
+        return 0;
     }
 
     /**

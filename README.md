@@ -17,11 +17,12 @@ A clean, responsive, and lightweight Android To-Do application built in Java usi
 As a user of **MyToDos**, I can:
 
 1. **View Grouped To-Do List**: See all my tasks dynamically grouped under creation date headers (`TODAY`, `YESTERDAY`, or formatted dates like `MAY 14, 2025`), sorted in descending order of dates (newest first).
-2. **Add New Tasks**: Tap the floating action button (`+`) to open a dialog where I can enter a task title and assign a priority level (*High*, *Medium*, or *Low*).
-3. **Toggle Completion Status**: Tap the status icon (`O` / `✓`) on any task item to instantly toggle between Pending (`O`) and Completed (`✓`).
-4. **Edit Existing Tasks**: Tap anywhere on a task row to bring up the edit dialog, allowing me to modify the task title or priority level.
-5. **Swipe to Delete**: Swipe a task item to the left to quickly delete it from the list, accompanied by a custom red canvas swipe background and trash icon visual feedback. Header rows are locked and protected from deletion.
-6. **Data Persistence**: Have all tasks, creation dates, and completion statuses automatically saved to an on-device SQLite database, ensuring data persists across app restarts.
+2. **Toggle Priority Sorting**: Tap the sort icon on the top right of the Toolbar to toggle task ordering priority-wise (**High to Low** or **Low to High**) with clear toast feedback.
+3. **Add New Tasks**: Tap the floating action button (`+`) to open a dialog where I can enter a task title and assign a priority level (*High*, *Medium*, or *Low*).
+4. **Toggle Completion Status**: Tap the status icon (`O` / `✓`) on any task item to instantly toggle between Pending (`O`) and Completed (`✓`).
+5. **Edit Existing Tasks**: Tap anywhere on a task row to bring up the edit dialog, allowing me to modify the task title or priority level.
+6. **Swipe to Delete**: Swipe a task item to the left to quickly delete it from the list, accompanied by a custom red canvas swipe background and trash icon visual feedback. Header rows are locked and protected from deletion.
+7. **Data Persistence**: Have all tasks, creation dates, and completion statuses automatically saved to an on-device SQLite database, ensuring data persists across app restarts.
 
 ---
 
@@ -33,6 +34,7 @@ The application is structured following the classic **Model-View-Controller (MVC
 +-------------------------------------------------------------------+
 |                            VIEW LAYER                             |
 |  - activity_main.xml (CoordinatorLayout, Toolbar, RecyclerView)   |
+|  - ic_sort.xml (Vector drawable sort icon for Toolbar)            |
 |  - item_date_header.xml (Date section pill header layout)         |
 |  - item_task.xml (Task Row layout with Status & Priority badges)   |
 |  - dialog_task.xml (Custom AlertDialog input view)                |
@@ -42,7 +44,7 @@ The application is structured following the classic **Model-View-Controller (MVC
                                   v
 +-------------------------------------------------------------------+
 |                         CONTROLLER LAYER                          |
-|  - MainActivity.java (Event handling, Dialog management, Touch)   |
+|  - MainActivity.java (Event handling, Priority Sort, Touch)       |
 |  - TaskAdapter.java (Multi-viewtype Adapter & ViewHolder binding) |
 |  - TaskListItem.java (Header / Task row wrapper model)            |
 +-------------------------------------------------------------------+
@@ -76,40 +78,21 @@ The application is structured following the classic **Model-View-Controller (MVC
         created_date TEXT
     );
     ```
-  - **Data Operations**:
-    - `addTask(String title, String priority)`: Inserts a new task with today's date (`yyyy-MM-dd`).
-    - `getAllTasks()`: Queries all tasks ordered by `created_date DESC, id DESC`.
-    - `updateTask(int id, String title, String priority)`: Updates title and priority of a task.
-    - `updateTaskStatus(int id, boolean isDone)`: Updates completion status.
-    - `deleteTask(int id)`: Removes a task by ID.
 
 ### 2. View Layer
-- **`activity_main.xml`**: Root layout using `CoordinatorLayout` containing:
-  - Top `Toolbar` with custom centered title (`MY TO-DO LIST`) and custom app icon frame.
-  - `RecyclerView` (`recyclerViewTasks`) for rendering grouped date headers and task rows.
-  - Floating Action Button (`fabAddTask`) positioned at the bottom right.
+- **`activity_main.xml`**: Root layout containing top `Toolbar` with app logo, title, and right-aligned priority sort icon (`btnSortPriority`), along with `RecyclerView` (`recyclerViewTasks`) and FAB (`fabAddTask`).
+- **`ic_sort.xml`**: Vector drawable for the Toolbar sort icon button.
 - **`item_date_header.xml`**: Date section pill header view.
-- **`item_task.xml`**: Individual task row view featuring:
-  - Status toggle container (`textStatusIcon`).
-  - Task title text view (`textTaskTitle`).
-  - Color-coded priority pill badge (`textPriorityBadge`).
-- **`dialog_task.xml`**: Dialog view inflating an `EditText` for task input and a `Spinner` for priority selection.
+- **`item_task.xml`**: Individual task row view featuring status toggle icon, title, and priority pill.
+- **`dialog_task.xml`**: Dialog view inflating an `EditText` for title and a `Spinner` for priority.
 
 ### 3. Controller Layer
 - **`TaskListItem.java`**: Wrapper class representing either a `TYPE_HEADER` or a `TYPE_TASK` for heterogeneous `RecyclerView` rendering.
 - **`MainActivity.java`**:
-  - Initializes the Toolbar, database connection, and RecyclerView adapter.
-  - `loadTasks()`: Queries tasks from database, detects date transitions, inserts date header items (`TODAY`, `YESTERDAY`, `MMM dd, yyyy`), and populates `displayList`.
-  - Implements `showTaskDialog()` for creating and editing tasks using `AlertDialog`.
-  - Configures `ItemTouchHelper` with `SimpleCallback` for swipe-left-to-delete gesture, locking header rows (`getSwipeDirs` returns `0` for headers) and showing red delete background on task rows.
-- **`TaskAdapter.java`**:
-  - Multi-viewtype adapter handling `TYPE_HEADER` (`HeaderViewHolder`) and `TYPE_TASK` (`TaskViewHolder`).
-  - Applies color coding to priority badges:
-    - **High**: Red tint (`#FFEBEE` / `#C62828`)
-    - **Medium**: Yellow tint (`#FFF8E1` / `#F57F17`)
-    - **Low**: Green tint (`#E8F5E9` / `#2E7D32`)
-  - Updates visual status state (`✓` with purple filled background vs `O` with outlined background and normal text weight).
-  - Delegates row click events to `MainActivity` via `OnTaskClickListener`.
+  - `btnSortPriority` click listener toggles `isHighToLow` flag and re-sorts tasks.
+  - `loadTasks()`: Uses `Collections.sort` with custom comparator to order tasks by `created_date DESC`, then priority (`High`=3, `Medium`=2, `Low`=1 based on sort mode), then `id DESC`.
+  - Manages `showTaskDialog()` and `setupSwipeToDelete()`.
+- **`TaskAdapter.java`**: Multi-viewtype adapter for rendering date headers and tasks with priority color badges.
 
 ---
 

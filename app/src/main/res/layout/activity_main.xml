@@ -42,7 +42,7 @@
                     android:src="@mipmap/ic_launcher_foreground"
                     android:contentDescription="App Logo" />
 
-                <!-- Title Centered in Crisp White -->
+                <!-- Title Centered -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -52,6 +52,18 @@
                     android:textStyle="bold"
                     android:textColor="#5B00FF"
                     android:letterSpacing="0.03" />
+
+                <!-- Sort Button on the Top Right -->
+                <ImageView
+                    android:id="@+id/btnSortPriority"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_alignParentEnd="true"
+                    android:layout_centerVertical="true"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_sort"
+                    android:contentDescription="Sort Tasks by Priority" />
 
             </RelativeLayout>
         </androidx.appcompat.widget.Toolbar>
